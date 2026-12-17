@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tic Tac Toe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header><h1>Tic Tac Toe</h1><button id="sound" aria-pressed="true">Sound on</button></header>
+  <nav id="modes">
+    <button data-mode="ai">vs Computer</button>
+    <button data-mode="pvp">2 Players</button>
+    <button data-mode="net" hidden>Hotspot</button>
+  </nav>
+  <select id="level" aria-label="Difficulty">
+    <option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard (unbeatable)</option>
+  </select>
+  <p id="share" hidden></p>
+  <section id="score">
+    <div><span id="nx"></span><b id="sx">0</b></div>
+    <div><span>Draws</span><b id="sd">0</b></div>
+    <div><span id="no"></span><b id="so">0</b></div>
+  </section>
+  <p id="status" aria-live="polite"></p>
+  <div id="wrap">
+    <div id="board"></div>
+    <svg id="strike" viewBox="0 0 300 300" aria-hidden="true"></svg>
+  </div>
+  <footer><button id="next">New round</button><button id="clear">Reset scores</button></footer>
+</main>
+<script src="js/logic.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
