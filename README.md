@@ -12,9 +12,9 @@ Needs Node.js 16+ on one device (on Android: Termux, `pkg install nodejs`).
 3. 🏠 On the host, open `http://localhost:3000` and tap **Hotspot**.
 4. 📱 On the other phone, open the **"Friends"** address and tap **Hotspot**.
 
-The first two players get X and O; others watch. If the Friends address shows localhost, find the host's IP in its network settings.
+> 💡 The first two players get ❌ and ⭕; others watch. If the Friends address shows `localhost`, find the host's IP in its network settings.
 
-## Push to Git
+## 🚀 Push to Git
     git init
     git add .
     git commit -m "Tic Tac Toe"
