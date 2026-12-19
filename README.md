@@ -15,9 +15,10 @@ Needs Node.js 16+ on one device (on Android: Termux, `pkg install nodejs`).
 > 💡 The first two players get ❌ and ⭕; others watch. If the Friends address shows `localhost`, find the host's IP in its network settings.
 
 ## 🚀 Push to Git
-    git init
-    git add .
-    git commit -m "Tic Tac Toe"
-    git branch -M main
-    git remote add origin <your-repo-url>
-    git push -u origin main
+    ```bash
+git init
+git add .
+git commit -m "Tic Tac Toe"
+git branch -M main
+git remote add origin <your-repo-url>
+git push -u origin main
