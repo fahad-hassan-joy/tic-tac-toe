@@ -7,11 +7,10 @@ Open `index.html` for **vs Computer** and **2 Players**. These also work on GitH
 
 ## 📡 Hotspot Multiplayer
 Needs Node.js 16+ on one device (on Android: Termux, `pkg install nodejs`).
-
-1. Turn on the hotspot and connect the second phone to it.
-2. Run `node server.js` in this folder.
-3. On the host, open `http://localhost:3000` and tap **Hotspot**.
-4. On the other phone, open the "Friends" address and tap **Hotspot**.
+1. 📶 Turn on the hotspot and connect the second phone to it.
+2. 💻 Run `node server.js` in this folder.
+3. 🏠 On the host, open `http://localhost:3000` and tap **Hotspot**.
+4. 📱 On the other phone, open the **"Friends"** address and tap **Hotspot**.
 
 The first two players get X and O; others watch. If the Friends address shows localhost, find the host's IP in its network settings.
 
