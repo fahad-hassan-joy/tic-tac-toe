@@ -1,11 +1,11 @@
-# Tic Tac Toe
+# 🎮 Tic Tac Toe
 
-HTML, CSS and JavaScript Tic Tac Toe with a minimax AI (Easy, Medium, Hard), 2-player mode, hotspot multiplayer, scoreboard, animations and sound. No dependencies.
+HTML, CSS, and JavaScript Tic Tac Toe with a minimax AI (Easy, Medium, Hard), 2-player mode, hotspot multiplayer, scoreboard, animations, and sound. **No dependencies.**
 
-## Play
-Open `index.html` for vs Computer and 2 Players. These also work on GitHub Pages.
+## ▶️ Play
+Open `index.html` for **vs Computer** and **2 Players**. These also work on GitHub Pages.
 
-## Hotspot multiplayer
+## 📡 Hotspot Multiplayer
 Needs Node.js 16+ on one device (on Android: Termux, `pkg install nodejs`).
 
 1. Turn on the hotspot and connect the second phone to it.
