@@ -3,7 +3,7 @@
 HTML, CSS, and JavaScript Tic Tac Toe with a minimax AI (Easy, Medium, Hard), 2-player mode, hotspot multiplayer, scoreboard, animations, and sound. **No dependencies.**
 
 ## 📸 Screenshots
-![Screenshot tic-tac-toe Screenshot 1](<Screenshot of Screenshot tic-tac-toe.png>)
+![Screenshot tic-tac-toe Screenshot 1](<Screenshot of tic-tac-toe.png>)
 
 ## ▶️ Play
 Open `index.html` for **vs Computer** and **2 Players**. These also work on GitHub Pages.
