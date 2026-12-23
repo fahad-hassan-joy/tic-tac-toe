@@ -1,118 +1,35 @@
-const $ = id => document.getElementById(id);
-const store = {
-  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
-};
-let mode = 'ai', game, timer, events, me = null, soundOn = true, audio;
-let pid;
-try { pid = sessionStorage.pid ||= Math.random().toString(36).slice(2); }
-catch { pid = Math.random().toString(36).slice(2); }
-
-const cells = Array.from({ length: 9 }, (_, i) => {
-  const c = document.createElement('button');
-  c.setAttribute('aria-label', 'Cell ' + (i + 1));
-  c.onclick = () => move(i);
-  $('board').append(c);
-  return c;
-});
-const mark = v => `<svg viewBox="0 0 100 100" class="${v}">` + (v === 'X'
-  ? '<path pathLength="1" d="M18 18L82 82"/><path pathLength="1" d="M82 18L18 82" style="animation-delay:.2s"/>'
-  : '<circle pathLength="1" cx="50" cy="50" r="34"/>') + '</svg>';
-
-function beep(freq) {
-  if (!soundOn) return;
-  try {
-    audio ||= new AudioContext();
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.08, audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.15);
-    o.connect(g).connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + 0.15);
-  } catch {}
-}
-
-function render() {
-  const { board, turn, result, score } = game;
-  cells.forEach((c, i) => {
-    if (c.dataset.v === board[i]) return;
-    c.dataset.v = board[i];
-    c.innerHTML = board[i] ? mark(board[i]) : '';
-    if (board[i]) beep(board[i] === 'X' ? 520 : 390);
-  });
-  const names = mode === 'ai' ? { X: 'You (X)', O: 'Computer (O)' } : { X: 'Player X', O: 'Player O' };
-  $('nx').textContent = names.X; $('no').textContent = names.O;
-  for (const [id, n] of [['sx', score.X], ['sd', score.TIE], ['so', score.O]]) {
-    const el = $(id);
-    if (el.textContent !== String(n)) {
-      el.textContent = n;
-      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
-    }
-  }
-  let text = result ? (result.winner === 'TIE' ? 'Draw!' : names[result.winner] + ' wins!') : names[turn] + ' to move';
-  if (mode === 'net') text += me ? ` (you are ${me})` : ' (watching)';
-  $('status').textContent = text;
-  const key = result?.line ? result.line.join() : '';
-  if ($('strike').dataset.key !== key) {
-    $('strike').dataset.key = key;
-    const pt = i => [50 + (i % 3) * 100, 50 + Math.floor(i / 3) * 100];
-    if (key) {
-      const [x1, y1] = pt(result.line[0]), [x2, y2] = pt(result.line[2]);
-      const dx = (x2 - x1) * 0.15, dy = (y2 - y1) * 0.15;
-      $('strike').innerHTML = `<line pathLength="1" x1="${x1-dx}" y1="${y1-dy}" x2="${x2+dx}" y2="${y2+dy}"/>`;
-      beep(780);
-    } else $('strike').innerHTML = '';
-  }
-  if (mode !== 'net') store.set('ttt-' + mode, score);
-}
-
-const send = (path, data = {}) => fetch(path, { method: 'POST', body: JSON.stringify({ id: pid, ...data }) })
-  .catch(() => $('status').textContent = 'Connection lost. Check the hotspot.');
-
-function computer() {
-  clearTimeout(timer);
-  if (mode === 'ai' && !game.result && game.turn === 'O')
-    timer = setTimeout(() => { Logic.play(game, Logic.aiMove(game.board, 'O', $('level').value)); render(); }, 500);
-}
-function move(i) {
-  if (mode === 'net') { if (me === game.turn) send('move', { i }); return; }
-  if (mode === 'ai' && game.turn === 'O') return;
-  if (Logic.play(game, i)) { render(); computer(); }
-}
-function setMode(m) {
-  clearTimeout(timer);
-  if (events) { events.close(); events = null; }
-  mode = m; me = null;
-  game = Logic.newGame();
-  if (m !== 'net') game.score = store.get('ttt-' + m) || game.score;
-  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
-  $('level').hidden = m !== 'ai';
-  $('share').hidden = m !== 'net';
-  render();
-  if (m === 'net') {
-    events = new EventSource('events?id=' + pid);
-    events.onmessage = e => { const d = JSON.parse(e.data); game = d.game; me = d.you; render(); };
-    events.onerror = () => $('status').textContent = 'Reconnecting…';
-  }
-}
-
-document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-$('next').onclick = () => {
-  if (mode === 'net') return send('next');
-  Logic.nextRound(game); render(); computer();
-};
-$('clear').onclick = () => {
-  if (mode === 'net') return send('clear');
-  clearTimeout(timer); game = Logic.newGame(); render();
-};
-$('sound').onclick = e => {
-  soundOn = !soundOn;
-  e.target.textContent = soundOn ? 'Sound on' : 'Sound off';
-  e.target.setAttribute('aria-pressed', soundOn);
-};
-setMode('ai');
-// Hotspot mode appears only when server.js is running
-fetch('ping').then(r => r.json()).then(d => {
-  document.querySelector('[data-mode=net]').hidden = false;
-  $('share').textContent = 'Friend opens: ' + d.url;
-}).catch(() => {});
+(() => {
+'use strict';
+const $=id=>document.getElementById(id),KEY='ttt-ultimate-v2';
+const defaults={mode:'ai',size:3,side:'X',difficulty:'medium',names:{X:'You',O:'Computer'},avatars:{X:'⚡',O:'🤖'},challenge:false,theme:'midnight',boardStyle:'classic',sound:true,animations:true,stats:{wins:0,losses:0,draws:0,streak:0,bestStreak:0,bestScore:0},history:[],leaderboard:{},sessionScore:{X:0,O:0,TIE:0}};
+let data=load(),game=Logic.newGame(data.size),mode=data.mode,side=data.side,challenge=data.challenge,gameStarted=false,finishedRecorded=false,aiTimer=null,clock=null,turnSeconds=10,turnStarted=Date.now(),toastTimer=null,installPrompt=null,lastAutoSave=0;
+if(data.currentGame&&[3,4,5].includes(data.currentGame.size)&&Array.isArray(data.currentGame.board)&&data.currentGame.board.length===data.currentGame.size**2){game={...data.currentGame,startedAt:Date.now()};gameStarted=game.moves>0&&!game.result;finishedRecorded=!!game.result;}
+function load(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};}catch{return structuredClone(defaults);}}
+function save(){try{if(game)data.currentGame={...game,board:[...game.board],history:game.history.map(h=>({...h,board:[...h.board],score:{...h.score}})),elapsed:game.elapsed+(gameStarted&&!game.result?(Date.now()-game.startedAt)/1000:0),startedAt:Date.now()};localStorage.setItem(KEY,JSON.stringify(data));}catch{notify('Storage is full. Export your data to keep a backup.');}}
+function notify(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
+function other(p){return p==='X'?'O':'X';}function playerName(p){return data.names[p]||`Player ${p}`;}function isHumanTurn(){return mode==='pvp'||game.turn===side;}
+function formatTime(s){s=Math.max(0,Math.floor(s));return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+function applySettings(){document.documentElement.dataset.theme=data.theme;document.documentElement.dataset.board=data.boardStyle;document.documentElement.dataset.motion=data.animations?'on':'off';$('soundToggle').classList.toggle('muted',!data.sound);$('soundToggle').textContent=data.sound?'♫':'♪';$('soundToggle').setAttribute('aria-label',data.sound?'Mute sound':'Enable sound');}
+function beep(freq=480){if(!data.sound)return;try{const C=window.AudioContext||window.webkitAudioContext;const ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.055,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.12);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.13);o.onended=()=>ctx.close();}catch{}}
+function createBoard(){const board=$('board');board.innerHTML='';board.style.setProperty('--size',game.size);board.classList.toggle('large-board',game.size>3);game.board.forEach((v,i)=>{const b=document.createElement('button');b.className='cell';if(game.result?.line?.includes(i))b.classList.add('winning-cell');b.type='button';b.dataset.index=i;b.setAttribute('aria-label',`Row ${Math.floor(i/game.size)+1}, column ${i%game.size+1}${v?`, ${v}`:''}`);b.disabled=!!v||!!game.result||(!isHumanTurn()&&mode==='ai');b.innerHTML=v?`<span class="piece ${v.toLowerCase()}">${v==='X'?'✕':'○'}</span>`:`<span class="cell-index">${i+1}</span>`;b.addEventListener('click',()=>playMove(i));board.append(b);});}
+function render(){createBoard();const names={X:mode==='ai'?(side==='X'?playerName('X'):'Computer'):playerName('X'),O:mode==='ai'?(side==='O'?(data.names.O==='Computer'?'You':playerName('O')):'Computer'):playerName('O')};$('labelX').textContent=names.X.toUpperCase();$('labelO').textContent=names.O.toUpperCase();$('avatarShowX').textContent=mode==='ai'&&side!=='X'?'🤖':data.avatars.X;$('avatarShowO').textContent=mode==='ai'&&side!=='O'?'🤖':data.avatars.O;$('scoreX').textContent=game.score.X;$('scoreO').textContent=game.score.O;$('cardX').classList.toggle('active',!game.result&&game.turn==='X');$('cardO').classList.toggle('active',!game.result&&game.turn==='O');$('roundTitle').textContent=game.result?'Round complete':`${names[game.turn]}'s turn`;$('statusText').textContent=game.result?(game.result.winner==='TIE'?'It is a draw. Well played.':`${names[game.result.winner]} takes the round!`):`${names[game.turn]} to move — make it count.`;$('undoBtn').disabled=game.history.length===0||!!game.result;$('moveCount').textContent=game.moves;$('winRule').textContent=`Get ${game.run} in a row to win.`;$('difficultyField').hidden=mode!=='ai';$('sideSwitch').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.side===side));$('modeSwitch').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('sizeSwitch').querySelectorAll('button').forEach(b=>b.classList.toggle('active',Number(b.dataset.size)===game.size));$('difficulty').value=data.difficulty;$('challengeToggle').checked=challenge;$('nameX').value=data.names.X;$('nameO').value=data.names.O;$('avatarX').value=data.avatars.X;$('avatarO').value=data.avatars.O;$('statWins').textContent=data.stats.wins;$('statLosses').textContent=data.stats.losses;$('statDraws').textContent=data.stats.draws;$('streakValue').textContent=data.stats.streak;$('bestValue').textContent=data.stats.bestStreak;$('bestScore').textContent=`${data.stats.bestScore} wins`;$('leaderboard').innerHTML=leaderboardHTML();$('totalTime').textContent=formatTime(game.elapsed+ (gameStarted&&!game.result?(Date.now()-game.startedAt)/1000:0));$('timer').textContent=challenge?`${Math.max(0,10-Math.floor((Date.now()-turnStarted)/1000))}s`:'⏱';$('resultOverlay').hidden=!game.result;if(game.result){$('resultTitle').textContent=game.result.winner==='TIE'?'It’s a draw!':`${names[game.result.winner]} wins!`;$('resultEmoji').textContent=game.result.winner==='TIE'?'🤝':'🏆';$('resultMessage').textContent=game.result.winner==='TIE'?'A close match. Ready for another?':'A brilliant move. Keep the momentum going.';if(game.result.winner!=='TIE'&&!$('resultOverlay').dataset.celebrated){$('resultOverlay').dataset.celebrated='1';const burst=document.createElement('div');burst.className='confetti';for(let i=0;i<34;i++){const bit=document.createElement('i');bit.style.setProperty('--x',`${Math.random()*100}%`);bit.style.setProperty('--delay',`${Math.random()*.45}s`);bit.style.setProperty('--rot',`${Math.random()*360}deg`);burst.append(bit);}$('resultOverlay').append(burst);}}else{$('resultOverlay').dataset.celebrated='';$('resultOverlay').querySelector('.confetti')?.remove();} }
+function leaderboardHTML(){const rows=Object.entries(data.leaderboard||{}).map(([name,v])=>({name,...v})).sort((a,b)=>b.wins-a.wins||b.played-a.played).slice(0,5);if(!rows.length)return '<p class="empty-state">Play a few matches to build your leaderboard.</p>';return rows.map((r,i)=>`<div class="leader-row"><span class="rank">${String(i+1).padStart(2,'0')}</span><span class="leader-name">${escapeHTML(r.name)}</span><span class="leader-record">${r.wins} W · ${r.played} played</span></div>`).join('');}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function playMove(i){if(game.result||(!isHumanTurn()&&mode==='ai'))return;if(!gameStarted){gameStarted=true;game.startedAt=Date.now();}if(!Logic.play(game,i))return;turnStarted=Date.now();beep(game.board[i]==='X'?520:390);if(game.result){finishGame();}render();save();if(mode==='ai'&&!game.result)queueAI();}
+function queueAI(){clearTimeout(aiTimer);if(mode!=='ai'||game.result||game.turn===side)return;aiTimer=setTimeout(()=>{if(game.result||game.turn===side)return;const i=Logic.aiMove(game.board,game.turn,data.difficulty,game.size);if(i>=0)playMove(i);},420);}
+function finishGame(){clearTimeout(aiTimer);if(finishedRecorded)return;if(gameStarted)game.elapsed+=(Date.now()-game.startedAt)/1000;game.startedAt=Date.now();finishedRecorded=true;const winner=game.result.winner;const userWon=winner!=='TIE'&&winner===side;const userName=mode==='ai'&&side==='O'&&data.names.O==='Computer'?'You':playerName(side);if(winner==='TIE')data.stats.draws++;else if(userWon){data.stats.wins++;data.stats.streak++;data.stats.bestStreak=Math.max(data.stats.bestStreak,data.stats.streak);data.stats.bestScore=Math.max(data.stats.bestScore,data.stats.wins);}else{data.stats.losses++;data.stats.streak=0;}if(mode==='pvp'){for(const p of ['X','O']){const n=playerName(p);data.leaderboard[n]??={wins:0,played:0};data.leaderboard[n].played++;if(winner===p)data.leaderboard[n].wins++;}}else{data.leaderboard[userName]??={wins:0,played:0};data.leaderboard[userName].played++;if(userWon)data.leaderboard[userName].wins++;}const savedNames={...data.names};if(mode==='ai'){savedNames.X=side==='X'?playerName('X'):'Computer';savedNames.O=side==='O'?(data.names.O==='Computer'?'You':playerName('O')):'Computer';}data.history.unshift({date:new Date().toISOString(),mode,size:game.size,winner,names:savedNames,side,elapsed:Math.round(game.elapsed),moves:game.moves});data.history=data.history.slice(0,100);save();beep(winner==='TIE'?350:820);render();}
+function startNew(resetScores=false){clearTimeout(aiTimer);game=Logic.newGame(game.size,mode==='ai'?side:'X');if(resetScores)data.sessionScore={X:0,O:0,TIE:0};gameStarted=false;finishedRecorded=false;turnSeconds=10;turnStarted=Date.now();$('resultOverlay').hidden=true;render();save();if(mode==='ai'&&side==='O')queueAI();}
+function rematch(){clearTimeout(aiTimer);const previousStarter=game.starter;game=Logic.newGame(game.size,mode==='ai'?other(previousStarter):other(previousStarter));gameStarted=false;finishedRecorded=false;turnStarted=Date.now();render();save();if(mode==='ai'&&game.turn!==side)queueAI();}
+function undo(){if(!game.history.length||game.result)return;clearTimeout(aiTimer);let count=1;if(mode==='ai'&&game.history.length>=2&&game.turn===side)count=2;while(count--&&game.history.length)Logic.undo(game);turnStarted=Date.now();render();save();}
+function setMode(m){mode=m;data.mode=m;startNew(true);render();}
+function setSize(n){clearTimeout(aiTimer);game=Logic.newGame(n,mode==='ai'?side:'X');data.size=n;gameStarted=false;finishedRecorded=false;turnStarted=Date.now();render();save();if(mode==='ai'&&side==='O')queueAI();}
+function showModal(id){$(id).hidden=false;}function hideModals(){$$(' .modal-backdrop').forEach(m=>m.hidden=true);}function $$(s){return [...document.querySelectorAll(s)];}
+function openHistory(){const list=$('historyList');if(!data.history.length)list.innerHTML='<p class="empty-state">No matches yet. Your next game starts the story.</p>';else list.innerHTML=data.history.slice(0,50).map(h=>{const result=h.winner==='TIE'?'Draw':`${escapeHTML(h.names[h.winner]||h.winner)} won`;return `<div class="history-row"><div><strong>${result}</strong><small>${new Date(h.date).toLocaleString()} · ${h.size}×${h.size} · ${h.moves} moves</small></div><span>${formatTime(h.elapsed)}</span></div>`;}).join('');showModal('historyModal');}
+function exportData(){const blob=new Blob([JSON.stringify({version:2,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tic-tac-toe-backup.json';a.click();URL.revokeObjectURL(a.href);notify('Backup exported successfully.');}
+function importData(file){const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result);const incoming=parsed.data||parsed;if(!incoming||typeof incoming!=='object'||!incoming.stats||!Array.isArray(incoming.history))throw Error('Invalid backup');data={...defaults,...incoming,stats:{...defaults.stats,...incoming.stats},names:{...defaults.names,...incoming.names},avatars:{...defaults.avatars,...incoming.avatars},leaderboard:incoming.leaderboard||{}};applySettings();mode=data.mode||'ai';side=data.side||'X';challenge=!!data.challenge;if(data.currentGame&&[3,4,5].includes(data.currentGame.size)&&Array.isArray(data.currentGame.board)&&data.currentGame.board.length===data.currentGame.size**2){game={...data.currentGame,startedAt:Date.now()};gameStarted=game.moves>0&&!game.result;finishedRecorded=!!game.result;}else{game=Logic.newGame([3,4,5].includes(data.size)?data.size:3);gameStarted=false;finishedRecorded=false;}turnStarted=Date.now();render();save();if(mode==='ai'&&side==='O'&&game.moves===0)queueAI();notify('Backup imported successfully.');}catch{notify('That file is not a valid game backup.');}};reader.readAsText(file);}
+$('modeSwitch').onclick=e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode);};$('sizeSwitch').onclick=e=>{const b=e.target.closest('[data-size]');if(b)setSize(Number(b.dataset.size));};$('sideSwitch').onclick=e=>{const b=e.target.closest('[data-side]');if(!b)return;side=b.dataset.side;data.side=side;startNew();};$('difficulty').onchange=e=>{data.difficulty=e.target.value;save();};$('nameX').onchange=e=>{data.names.X=e.target.value.trim()||'Player X';save();render();};$('nameO').onchange=e=>{data.names.O=e.target.value.trim()||'Player O';save();render();};$('avatarX').onchange=e=>{data.avatars.X=e.target.value;save();render();};$('avatarO').onchange=e=>{data.avatars.O=e.target.value;save();render();};$('challengeToggle').onchange=e=>{challenge=e.target.checked;data.challenge=challenge;turnStarted=Date.now();save();render();};$('undoBtn').onclick=undo;$('rematchBtn').onclick=rematch;$('overlayRematch').onclick=rematch;$('newGameBtn').onclick=()=>startNew();$('soundToggle').onclick=()=>{data.sound=!data.sound;save();applySettings();beep(600);};$('settingsOpen').onclick=()=>{['themeSelect','boardStyle','soundSelect','animationSelect'].forEach((id,i)=>$(id).value=[data.theme,data.boardStyle,data.sound?'on':'off',data.animations?'on':'off'][i]);showModal('settingsModal');};$('saveSettings').onclick=()=>{data.theme=$('themeSelect').value;data.boardStyle=$('boardStyle').value;data.sound=$('soundSelect').value==='on';data.animations=$('animationSelect').value==='on';save();applySettings();hideModals();render();};$('historyOpen').onclick=openHistory;$('exportBtn').onclick=exportData;$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value='';};$('clearHistory').onclick=()=>{if(confirm('Clear all saved match history?')){data.history=[];save();openHistory();}};$('installBtn').onclick=async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('installBtn').hidden=true;};$$('.close-modal').forEach(b=>b.onclick=hideModals);$$('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)hideModals();}));
+clock=setInterval(()=>{if(gameStarted&&!game.result){const elapsed=(Date.now()-game.startedAt)/1000;$('totalTime').textContent=formatTime(game.elapsed+elapsed);if(challenge&&Date.now()-turnStarted>=10000){const loser=game.turn;game.result={winner:other(loser),line:null,timeout:true};game.score[game.result.winner]++;finishGame();}else if(challenge)$('timer').textContent=`${Math.max(0,10-Math.floor((Date.now()-turnStarted)/1000))}s`;if(Math.floor(Date.now()/4000)!==lastAutoSave){lastAutoSave=Math.floor(Date.now()/4000);save();}}},250);
+window.addEventListener('beforeunload',()=>save());
+if('serviceWorker'in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installBtn').hidden=false;});
+applySettings();render();if(mode==='ai'&&side==='O'&&game.moves===0)queueAI();
+})();
