@@ -1,0 +1,11 @@
+{
+  "name": "Tic Tac Toe Ultimate",
+  "short_name": "Tic Tac Toe",
+  "description": "Play Tic Tac Toe offline against AI or a friend.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#111827",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
