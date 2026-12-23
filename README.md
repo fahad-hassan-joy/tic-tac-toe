@@ -220,8 +220,6 @@ git push -u origin main
 - Export and import options allow users to manage their saved data.
 - Hotspot Multiplayer uses a separate Node.js server.
 
-
-
 ---
 
 **Built with ❤️ using HTML, CSS, and JavaScript.**
